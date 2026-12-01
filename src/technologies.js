@@ -1,6 +1,6 @@
 'use strict';
 
-const { normalizeText } = require('./util');
+const { containsTerm, normalizeText } = require('./util');
 
 // Catálogo de linguagens, frameworks, bancos, clouds e ferramentas.
 // A ordem aqui não importa: o resultado é ordenado pela posição em que a
@@ -810,14 +810,38 @@ function formatTechnologies(list) {
 }
 
 /**
- * Tecnologias de uma vaga: extração determinística do título/descrição,
- * complementada pelo campo "tecnologias" do veredito do LLM quando existir.
+ * Tecnologias de uma vaga como lista canônica (extração determinística do
+ * título/descrição + extras do veredito do LLM, quando houver).
+ */
+function jobTechnologies(job, verdict) {
+  const source = [job && job.title, job && job.description].filter(Boolean).join('\n');
+  return mergeTechnologies(extractTechnologies(source), verdict && verdict.tecnologias);
+}
+
+/**
+ * Tecnologias de uma vaga no formato usado no CSV (string separada por vírgulas
+ * ou "Não informado").
  */
 function technologiesForJob(job, verdict) {
-  const source = [job && job.title, job && job.description].filter(Boolean).join('\n');
-  return formatTechnologies(
-    mergeTechnologies(extractTechnologies(source), verdict && verdict.tecnologias)
-  );
+  return formatTechnologies(jobTechnologies(job, verdict));
+}
+
+/**
+ * Diz se um texto menciona uma tecnologia, considerando sinônimos e siglas do
+ * catálogo (ex.: "K8s" reconhece "Kubernetes" e vice-versa).
+ */
+function textMentionsTechnology(text, technology) {
+  const source = String(text || '');
+  const wanted = String(technology || '').trim();
+  if (!source || !wanted) return false;
+
+  const canonical = extractTechnologies(wanted);
+  if (canonical.length) {
+    const keys = new Set(extractTechnologies(source).map(technologyKey));
+    if (canonical.some((name) => keys.has(technologyKey(name)))) return true;
+  }
+
+  return containsTerm(source, wanted);
 }
 
 module.exports = {
@@ -825,5 +849,7 @@ module.exports = {
   extractTechnologies,
   mergeTechnologies,
   formatTechnologies,
+  jobTechnologies,
   technologiesForJob,
+  textMentionsTechnology,
 };

@@ -6,7 +6,12 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-const { listPdfFiles, extractPdfText, loadResumeText } = require('../src/resume');
+const {
+  listPdfFiles,
+  extractPdfText,
+  extractTextFromPdfBuffer,
+  loadResumeText,
+} = require('../src/resume');
 
 async function tempDir(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'job-searcher-resume-'));
@@ -127,6 +132,9 @@ test('extrai texto de um PDF real', async (t) => {
   const text = await extractPdfText(file);
   assert.match(text, /Curriculo Teste/);
   assert.match(text, /Node\.js TypeScript/);
+
+  const bufferText = await extractTextFromPdfBuffer(buildPdf('Curriculo em Buffer'));
+  assert.match(bufferText, /Curriculo em Buffer/);
 
   const result = await loadResumeText(dir);
   assert.match(result.text, /\[curriculo\.pdf\]/);

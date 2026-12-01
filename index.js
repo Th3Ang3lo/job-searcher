@@ -17,6 +17,8 @@ const { loadSystemPrompt } = require('./src/prompt');
 const { appendJobs, readExistingJobs } = require('./src/csv');
 const { getNextPage, loadState, saveState, setNextPage } = require('./src/state');
 const { loadResumeText } = require('./src/resume');
+const { loadMasterResume } = require('./src/master-resume');
+const { generateTailoredResume } = require('./src/tailor');
 const { technologiesForJob } = require('./src/technologies');
 const {
   canonicalJobUrl,
@@ -234,6 +236,62 @@ async function evaluateCandidates(candidates, run) {
         console.warn(`! Falha ao gravar em ${config.csvFile}: ${error.message}`);
       }
     }
+
+    if (run.tailoring && !config.dryRun) {
+      if (!job.description) {
+        run.tailoring.failed++;
+        console.warn(`! ${describe(job)} — currículo não gerado: descrição da vaga vazia.`);
+      } else {
+        try {
+          const resume = await generateTailoredResume({
+            job: { ...job, link },
+            master: run.tailoring.master,
+            systemPrompt: run.tailoring.systemPrompt,
+            llm: config.llm,
+            outputDir: run.tailoring.outputDir,
+            maxTokens: run.tailoring.maxTokens,
+            force: false,
+          });
+
+          if (resume.status === 'skipped') {
+            run.tailoring.skipped++;
+            console.log(`  Currículo já existente: ${resume.existingPath}`);
+          } else {
+            run.tailoring.generated++;
+            console.log(`  Currículo: ${resume.pdfPath}`);
+            if (resume.coverage && resume.coverage.total) {
+              const missing = resume.coverage.missing.length
+                ? `; faltando: ${resume.coverage.missing.join(', ')}`
+                : '';
+              console.log(
+                `  Cobertura: ${resume.coverage.covered.length}/${resume.coverage.total} ` +
+                  `(${resume.coverage.rate}%)${missing}`
+              );
+            }
+            for (const warning of resume.warnings || []) {
+              console.warn(`  AVISO: ${warning}`);
+            }
+            if (resume.droppedSkills && resume.droppedSkills.length) {
+              console.warn(
+                `  Habilidades removidas por falta de lastro: ${resume.droppedSkills.join(', ')}`
+              );
+            }
+          }
+        } catch (error) {
+          if (isRateLimitError(error)) {
+            markRateLimited(run, 'llm', error);
+            console.warn(
+              `! LLM limitou as requisições ao gerar o currículo (HTTP ${
+                error.status || 429
+              }); interrompendo a execução.`
+            );
+            return;
+          }
+          run.tailoring.failed++;
+          console.warn(`! Falha ao gerar o currículo de "${job.title}": ${error.message}`);
+        }
+      }
+    }
   }
 }
 
@@ -312,6 +370,40 @@ async function main() {
     }
   }
 
+  let tailoring = null;
+  if (config.tailor) {
+    if (!llmReady) {
+      throw new Error('--tailor requer LLM_API_KEY, LLM_BASE_URL e LLM_MODEL no .env.');
+    }
+    if (effectiveMode === 'keywords') {
+      throw new Error(
+        '--tailor requer LLM. Não combine com --keywords-only nem defina FILTER_MODE=keywords.'
+      );
+    }
+
+    console.log(`Currículo mestre: ${config.masterResumeFile}`);
+    const master = await loadMasterResume(config.masterResumeFile, {
+      onWarning: (message) => console.warn(`AVISO: ${message}`),
+    });
+    const tailorSystemPrompt = await loadSystemPrompt(config.tailorPromptFile);
+
+    tailoring = {
+      master,
+      systemPrompt: tailorSystemPrompt,
+      outputDir: config.resumeOutputDir,
+      maxTokens: config.tailorMaxTokens,
+      generated: 0,
+      skipped: 0,
+      failed: 0,
+    };
+
+    if (config.dryRun) {
+      console.warn(
+        'AVISO: --tailor está ativo, mas nenhum currículo será gerado em --dry-run.'
+      );
+    }
+  }
+
   console.log('Busca de vagas — LinkedIn');
   console.log(`Cargos (um por vez): ${roles.join(' | ')}`);
   console.log(
@@ -327,6 +419,10 @@ async function main() {
     console.log('Modo simulação: o CSV e o cursor de páginas não serão alterados.');
   }
   console.log(`Prompt do sistema: ${config.systemPromptFile}`);
+  if (tailoring) {
+    console.log(`Currículos por vaga: ativado (saída: ${config.resumeOutputDir})`);
+    console.log(`Prompt de tailoring: ${config.tailorPromptFile}`);
+  }
   console.log(`Progresso das páginas: ${config.searchStateFile}`);
   console.log(
     `Pausa entre termos: ${Math.round(config.roleDelayMs / 1000)}s ` +
@@ -354,6 +450,7 @@ async function main() {
     profile,
     resumeText,
     systemPrompt,
+    tailoring,
     knownIds,
     stats: {
       candidates: 0,
@@ -525,6 +622,17 @@ async function main() {
       `${run.stats.rejected} descartada(s), ` +
       `${run.stats.detailFailures} falha(s) ao abrir vaga(s).`
   );
+
+  if (tailoring) {
+    if (config.dryRun) {
+      console.log('Currículos por vaga: não gerados em --dry-run.');
+    } else {
+      console.log(
+        `Currículos por vaga: ${tailoring.generated} gerado(s), ` +
+          `${tailoring.skipped} já existente(s), ${tailoring.failed} falha(s).`
+      );
+    }
+  }
 }
 
 if (require.main === module) {

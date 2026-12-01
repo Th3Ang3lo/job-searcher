@@ -21,7 +21,8 @@ quando ele está disponível.
 
 ## Requisitos
 
-- Node.js 22 ou superior. A extração de texto de PDF usa o pacote `unpdf`.
+- Node.js 22 ou superior. A extração de texto de PDF usa o pacote `unpdf`; a geração
+  dos currículos ATS usa o `pdfkit` (JS puro, sem Chromium).
 
 ## Instalação
 
@@ -79,6 +80,95 @@ No modo `keywords` o currículo não é usado, porque não há LLM. PDFs escanea
 imagem) não têm texto extraível e geram um aviso; nesse caso o sistema segue sem o
 currículo.
 
+## Currículo por vaga (ATS)
+
+Em vez de editar o PDF original (o que costuma quebrar o layout e o texto extraível),
+o projeto mantém um **currículo mestre em JSON** e gera um **PDF novo para cada vaga**,
+com a terminologia e as palavras-chave da descrição. O template é de coluna única,
+texto real e selecionável, fonte Helvetica, sem tabelas, colunas, imagens, ícones,
+caixas de texto, cabeçalho/rodapé ou numeração de página — o formato que ATS lê melhor.
+
+O PDF final é sempre montado a partir do mestre: o LLM pode reescrever o resumo,
+selecionar/reordenar destaques, reordenar habilidades e traduzir o conteúdo, mas não
+pode inventar empresas, cargos, datas, formações, métricas ou tecnologias. O contato,
+as empresas, as instituições e as datas vêm sempre do mestre. Se o LLM tentar usar
+uma tecnologia, um percentual ou uma senioridade sem lastro, a geração é corrigida
+ou abortada.
+
+### 1. Gerar o currículo mestre (uma vez)
+
+```bash
+npm run resume:init -- --resume=/caminho/do/curriculo.pdf
+# ou, se RESUME_PATH já estiver definido no .env:
+npm run resume:init
+```
+
+O comando extrai o texto do PDF (arquivo ou diretório com PDFs), pede ao LLM para
+estruturá-lo e grava `curriculo/master.json` (ignorado pelo git). **Revise o JSON**:
+a conversão pode interpretar algo errado. Depois disso, o PDF original não é mais
+necessário para gerar os currículos por vaga (mas continua sendo usado na avaliação
+normal, via `RESUME_PATH`).
+
+Opções: `--out=PATH`, `--max-chars=N` (padrão 20000), `--max-tokens=N`, `--force`.
+PDFs escaneados não têm texto extraível; nesse caso preencha o JSON manualmente
+usando [curriculo.example.json](curriculo.example.json) como referência.
+
+### 2. Gerar currículos por vaga
+
+```bash
+npm run tailor -- --job=https://www.linkedin.com/jobs/view/123456789
+npm run tailor -- --all                      # todas as vagas do vagas.csv
+npm run tailor -- --all --limit=3 --force    # regenera as 3 primeiras
+```
+
+Cada currículo é gravado em `curriculo/gerados/<Empresa> - <Cargo> (<jobId>).pdf`,
+junto de um `.json` lateral com o currículo final, a cobertura das palavras-chave,
+as tecnologias pedidas, os avisos e o modelo usado. O console mostra a cobertura:
+
+```text
+Cobertura: 4/7 (57%); faltando: Kafka, AWS
+```
+
+A cobertura considera as tecnologias extraídas deterministicamente do título e da
+descrição da vaga que aparecem no currículo gerado. Ela é informativa: o sistema não
+inventa palavras-chave para fechar a conta.
+
+Opções: `--csv=PATH`, `--limit=N`, `--force`, `--dry-run`, `--delay=MS`,
+`--master=PATH`, `--out=DIR`, `--max-tokens=N`. O lote espera entre uma vaga e outra,
+para no primeiro HTTP 429 do LinkedIn ou do LLM e pula currículos que já existem,
+a menos que `--force` seja usado. O `--dry-run` consulta as vagas e mostra os destinos,
+mas não chama o LLM nem grava nada.
+
+### 3. Gerar durante a busca
+
+```bash
+npm start -- --tailor
+```
+
+Com `--tailor`, cada vaga aceita é gravada no CSV e, em seguida, gera o PDF usando a
+descrição já carregada (sem refetch). Exige o currículo mestre, o prompt de tailoring
+e o LLM configurado; não funciona com `--keywords-only`/`FILTER_MODE=keywords`. Uma
+falha de geração não descarta a vaga nem desfaz a gravação no CSV. Em `--dry-run`
+nada é gerado.
+
+### Prompt do tailoring
+
+O comportamento é definido em [tailor-prompt.md](tailor-prompt.md), editável como o
+`system-prompt.md`. O arquivo é lido no início de cada execução; para usar outro,
+defina `TAILOR_PROMPT_FILE` no `.env`.
+
+### Limitações
+
+- O layout gerado é um template ATS padrão, não uma cópia visual do currículo original.
+- O idioma segue a descrição da vaga (português ou inglês). Tecnologias não são
+  traduzidas; habilidades "soft" traduzidas para outro idioma podem ser removidas
+  por falta de lastro literal — se você mira os dois mercados, liste as duas grafias
+  no mestre.
+- A validação determinística reduz, mas não elimina, o risco de o LLM reescrever um
+  fato de forma infiel. O `.json` lateral registra os avisos; revise o PDF antes de
+  enviar.
+- A descrição da vaga e o currículo mestre são enviados ao provedor do LLM.
+
 ## Uso
 
 ```bash
@@ -105,6 +195,10 @@ npm start -- --interests=outro.md --csv=resultados.csv
 npm start -- --system-prompt=meu-prompt.md
 npm start -- --state=progresso.json
 npm start -- --resume=/caminho/do/curriculo.pdf
+npm start -- --tailor            # gera currículo ATS para cada vaga aceita
+npm run resume:init -- --resume=/caminho/do/curriculo.pdf
+npm run tailor -- --job=<link>   # currículo ATS para uma vaga
+npm run tailor -- --all          # currículo ATS para todas as vagas do CSV
 npm start -- --help
 ```
 
@@ -210,6 +304,9 @@ tempo.
    `Tecnologias_Pedidas` é montada a partir do título/descrição em qualquer modo de
    filtro e recebe os itens extras que o LLM devolver. Quando não há valor explícito,
    grava `Não informado`.
+9. Com `--tailor`, gera em seguida o currículo ATS da vaga usando o currículo mestre e
+   a descrição já carregada, sem refetch. Falhas de geração não afetam o CSV nem a
+   busca.
 
 Os passos 2 a 8 são repetidos para cada cargo, um termo por vez, com uma pausa entre
 eles.
@@ -224,6 +321,10 @@ eles.
 | `SYSTEM_PROMPT_FILE` | `system-prompt.md` | Arquivo com o prompt do sistema. |
 | `RESUME_PATH` | — | Arquivo PDF ou diretório com currículos (opcional). |
 | `RESUME_MAX_CHARS` | `8000` | Limite de caracteres do currículo no prompt. |
+| `MASTER_RESUME_FILE` | `curriculo/master.json` | Currículo mestre (JSON) usado para gerar currículos por vaga. |
+| `TAILOR_PROMPT_FILE` | `tailor-prompt.md` | Prompt editável do tailoring por vaga. |
+| `RESUME_OUTPUT_DIR` | `curriculo/gerados` | Diretório dos PDFs e sidecars gerados. |
+| `TAILOR_MAX_TOKENS` | `4000` | Limite de tokens da resposta do LLM no tailoring. |
 | `FILTER_MODE` | `hybrid` | `hybrid`, `keywords` ou `llm`. |
 | `MATCH_THRESHOLD` | `70` | Nota mínima para aceitar a vaga. |
 | `SEARCH_DAYS_BACK` | `7` | Janela de recência da busca. |
@@ -262,6 +363,9 @@ Exemplo de cron diário às 9h:
   currículo e o conteúdo do `system-prompt.md` para o provedor configurado. Não use o
   recurso se não quiser compartilhar esses dados; não coloque informações sensíveis no
   `interests.md` nem no prompt do sistema.
+- O tailoring envia o currículo mestre (dados pessoais) e a descrição da vaga ao
+  provedor do LLM e grava os currículos em `curriculo/` (ignorado pelo git). O layout
+  é um template ATS padrão; revise o PDF e o `.json` lateral antes de enviar.
 
 ## Testes
 
@@ -272,4 +376,7 @@ npm test
 Os testes cobrem o parser do `interests.md`, os parsers de HTML do LinkedIn, a paginação
 e o cursor entre execuções, o filtro por regras, o carregamento do prompt do sistema, a
 extração de currículo em PDF, a extração determinística de tecnologias, o backfill do
-CSV e a leitura/escrita/deduplicação do CSV. Nenhum teste acessa a rede.
+CSV e a leitura/escrita/deduplicação do CSV. Também cobrem o schema e o bootstrap do
+currículo mestre, o merge/validação/grounding do tailoring, a cobertura de palavras-chave,
+o template ATS (com extração de texto por `unpdf`) e o lote de currículos. Nenhum teste
+acessa a rede.

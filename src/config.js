@@ -19,6 +19,7 @@ Opções:
   --csv=PATH         Arquivo CSV de saída (padrão: vagas.csv)
   --state=PATH       Progresso das páginas (padrão: .job-searcher-state.json)
   --resume=PATH      Currículo em PDF ou diretório com PDFs (opcional)
+  --tailor           Gera um currículo ATS para cada vaga aceita (requer currículo mestre)
   -h, --help         Mostra esta ajuda`;
 
 function parsePositiveInt(value, flag) {
@@ -43,12 +44,14 @@ function parseArgs(argv) {
     csv: null,
     state: null,
     resume: null,
+    tailor: false,
   };
 
   for (const argument of argv) {
     if (argument === '--dry-run') options.dryRun = true;
     else if (argument === '--reset-pages') options.resetPages = true;
     else if (argument === '--keywords-only') options.keywordsOnly = true;
+    else if (argument === '--tailor') options.tailor = true;
     else if (argument === '--help' || argument === '-h') options.help = true;
     else if (argument.startsWith('--pages=')) {
       options.pages = parsePositiveInt(argument.slice('--pages='.length), '--pages');
@@ -76,6 +79,11 @@ function parseArgs(argv) {
   return options;
 }
 
+function resolveProjectPath(value, fallback = '') {
+  if (!value) return fallback ? path.join(ROOT, fallback) : '';
+  return path.isAbsolute(value) ? value : path.join(ROOT, value);
+}
+
 function loadConfig(options) {
   loadEnv(path.join(ROOT, '.env'));
 
@@ -84,10 +92,7 @@ function loadConfig(options) {
     return Number.isFinite(number) ? number : fallback;
   };
 
-  const resolvePath = (value, fallback) => {
-    if (!value) return path.join(ROOT, fallback);
-    return path.isAbsolute(value) ? value : path.join(ROOT, value);
-  };
+  const resolvePath = resolveProjectPath;
 
   const mode = (options.keywordsOnly ? 'keywords' : process.env.FILTER_MODE || 'hybrid')
     .trim()
@@ -95,6 +100,10 @@ function loadConfig(options) {
   const envLimit = integer(process.env.MAX_JOBS_TOTAL, 0);
   const resumeValue =
     options.resume || process.env.RESUME_PATH || process.env.RESUME_DIR || '';
+  const tailorMaxTokens = integer(
+    options.maxTokens != null ? options.maxTokens : process.env.TAILOR_MAX_TOKENS,
+    4000
+  );
 
   return {
     root: ROOT,
@@ -111,6 +120,20 @@ function loadConfig(options) {
     resetPages: Boolean(options.resetPages),
     resumePath: resumeValue ? resolvePath(resumeValue, '') : '',
     resumeMaxChars: Math.max(1000, integer(process.env.RESUME_MAX_CHARS, 8000)),
+    masterResumeFile: resolvePath(
+      options.master || process.env.MASTER_RESUME_FILE,
+      'curriculo/master.json'
+    ),
+    tailorPromptFile: resolvePath(
+      options.tailorPrompt || process.env.TAILOR_PROMPT_FILE,
+      'tailor-prompt.md'
+    ),
+    resumeOutputDir: resolvePath(
+      options.out || process.env.RESUME_OUTPUT_DIR,
+      'curriculo/gerados'
+    ),
+    tailorMaxTokens: Math.min(16000, Math.max(500, tailorMaxTokens)),
+    tailor: Boolean(options.tailor),
     pagesPerQuery: options.pages ?? Math.max(1, integer(process.env.PAGES_PER_QUERY, 1)),
     maxJobsPerQuery: Math.max(0, integer(process.env.MAX_JOBS_PER_QUERY, 0)),
     totalLimit:
@@ -133,4 +156,4 @@ function loadConfig(options) {
   };
 }
 
-module.exports = { ROOT, HELP, parseArgs, loadConfig };
+module.exports = { ROOT, HELP, parseArgs, loadConfig, resolveProjectPath };

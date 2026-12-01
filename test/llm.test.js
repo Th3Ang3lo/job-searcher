@@ -6,6 +6,7 @@ const http = require('node:http');
 
 const {
   isLlmConfigured,
+  chatCompletion,
   buildUserPrompt,
   parseJson,
   normalizeVerdict,
@@ -254,4 +255,49 @@ test('conversa com uma API compatível com OpenAI', async (t) => {
   assert.equal(verdict.nota, 88);
   assert.equal(verdict.salario, 'R$ 12.000/mês');
   assert.deepEqual(verdict.tecnologias, ['Node.js', 'TypeScript']);
+});
+
+test('chatCompletion envia max_tokens e pode devolver metadados', async (t) => {
+  let captured = null;
+
+  const server = http.createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk) => {
+      body += chunk;
+    });
+    request.on('end', () => {
+      captured = JSON.parse(body);
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      response.end(
+        JSON.stringify({
+          choices: [{ message: { content: 'ok' }, finish_reason: 'length' }],
+          usage: { total_tokens: 5 },
+        })
+      );
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const { port } = server.address();
+  const llm = {
+    apiKey: 'sk-test',
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    model: 'test-model',
+  };
+  const messages = [{ role: 'user', content: 'oi' }];
+
+  const meta = await chatCompletion({ messages, llm, maxTokens: 1234, returnMeta: true });
+  assert.equal(captured.max_tokens, 1234);
+  assert.equal(captured.response_format.type, 'json_object');
+  assert.deepEqual(meta, {
+    content: 'ok',
+    finishReason: 'length',
+    usage: { total_tokens: 5 },
+  });
+
+  const content = await chatCompletion({ messages, llm });
+  assert.equal(content, 'ok');
+  assert.equal(captured.max_tokens, 500);
 });

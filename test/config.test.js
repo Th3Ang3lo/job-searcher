@@ -50,8 +50,14 @@ test('parseArgs lê --resume e as demais opções', () => {
       csv: 'saida.csv',
       state: 'progresso.json',
       resume: '/tmp/curriculo.pdf',
+      tailor: false,
     }
   );
+});
+
+test('parseArgs aceita --tailor', () => {
+  assert.equal(parseArgs(['--tailor']).tailor, true);
+  assert.equal(parseArgs([]).tailor, false);
 });
 
 test('parseArgs rejeita argumentos desconhecidos', () => {
@@ -65,6 +71,7 @@ test('a ajuda menciona --resume e --system-prompt', () => {
   assert.match(HELP, /--role=TERMO/);
   assert.match(HELP, /--reset-pages/);
   assert.match(HELP, /--state=PATH/);
+  assert.match(HELP, /--tailor/);
 });
 
 test('ROLE_DELAY_MS configura a pausa entre termos', (t) => {
@@ -136,4 +143,49 @@ test('RESUME_MAX_CHARS tem mínimo de 1000 caracteres', (t) => {
 
   process.env.RESUME_MAX_CHARS = '12000';
   assert.equal(loadConfig({}).resumeMaxChars, 12000);
+});
+
+test('loadConfig configura o currículo mestre e a saída de tailor', (t) => {
+  setEnv(t, {
+    MASTER_RESUME_FILE: '',
+    TAILOR_PROMPT_FILE: '',
+    RESUME_OUTPUT_DIR: '',
+    TAILOR_MAX_TOKENS: '',
+  });
+
+  const defaults = loadConfig({});
+  assert.equal(defaults.masterResumeFile, path.join(ROOT, 'curriculo', 'master.json'));
+  assert.equal(defaults.tailorPromptFile, path.join(ROOT, 'tailor-prompt.md'));
+  assert.equal(defaults.resumeOutputDir, path.join(ROOT, 'curriculo', 'gerados'));
+  assert.equal(defaults.tailorMaxTokens, 4000);
+  assert.equal(defaults.tailor, false);
+
+  const custom = loadConfig({
+    master: '/tmp/mestre.json',
+    out: '/tmp/gerados',
+    maxTokens: 9000,
+    tailor: true,
+  });
+  assert.equal(custom.masterResumeFile, '/tmp/mestre.json');
+  assert.equal(custom.resumeOutputDir, '/tmp/gerados');
+  assert.equal(custom.tailorMaxTokens, 9000);
+  assert.equal(custom.tailor, true);
+
+  process.env.MASTER_RESUME_FILE = 'curriculo/outro.json';
+  process.env.TAILOR_PROMPT_FILE = 'meu-prompt.md';
+  process.env.RESUME_OUTPUT_DIR = 'saida';
+  process.env.TAILOR_MAX_TOKENS = '1500';
+  const fromEnv = loadConfig({});
+  assert.equal(fromEnv.masterResumeFile, path.join(ROOT, 'curriculo', 'outro.json'));
+  assert.equal(fromEnv.tailorPromptFile, path.join(ROOT, 'meu-prompt.md'));
+  assert.equal(fromEnv.resumeOutputDir, path.join(ROOT, 'saida'));
+  assert.equal(fromEnv.tailorMaxTokens, 1500);
+});
+
+test('TAILOR_MAX_TOKENS fica entre 500 e 16000', (t) => {
+  setEnv(t, { TAILOR_MAX_TOKENS: '100' });
+  assert.equal(loadConfig({}).tailorMaxTokens, 500);
+
+  process.env.TAILOR_MAX_TOKENS = '99999';
+  assert.equal(loadConfig({}).tailorMaxTokens, 16000);
 });

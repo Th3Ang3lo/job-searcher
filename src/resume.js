@@ -22,11 +22,15 @@ async function listPdfFiles(target) {
     .sort();
 }
 
-async function extractPdfText(file) {
+async function extractTextFromPdfBuffer(buffer) {
   const { extractText } = require('unpdf');
-  const buffer = await fs.readFile(file);
   const { text } = await extractText(new Uint8Array(buffer), { mergePages: true });
   return Array.isArray(text) ? text.join('\n\n') : String(text || '');
+}
+
+async function extractPdfText(file) {
+  const buffer = await fs.readFile(file);
+  return extractTextFromPdfBuffer(buffer);
 }
 
 async function loadResumeText(
@@ -68,5 +72,6 @@ async function loadResumeText(
 module.exports = {
   listPdfFiles,
   extractPdfText,
+  extractTextFromPdfBuffer,
   loadResumeText,
 };

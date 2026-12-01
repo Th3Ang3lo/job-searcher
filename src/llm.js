@@ -167,12 +167,19 @@ async function postCompletion(body, llm, signal) {
   });
 }
 
-async function chatCompletion({ messages, llm, jsonMode = true, signal }) {
+async function chatCompletion({
+  messages,
+  llm,
+  jsonMode = true,
+  signal,
+  maxTokens = 500,
+  returnMeta = false,
+}) {
   const body = {
     model: llm.model,
     messages,
     temperature: 0,
-    max_tokens: 500,
+    max_tokens: maxTokens,
   };
   if (jsonMode) body.response_format = { type: 'json_object' };
 
@@ -193,9 +200,17 @@ async function chatCompletion({ messages, llm, jsonMode = true, signal }) {
   }
 
   const data = await response.json();
-  const content = data?.choices?.[0]?.message?.content;
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
   if (!content || typeof content !== 'string') {
     throw new Error('LLM não retornou conteúdo');
+  }
+  if (returnMeta) {
+    return {
+      content,
+      finishReason: choice?.finish_reason ?? null,
+      usage: data?.usage ?? null,
+    };
   }
   return content;
 }
@@ -234,6 +249,7 @@ async function evaluateJob({ job, profile, resumeText = '', llm, systemPrompt, s
 
 module.exports = {
   isLlmConfigured,
+  chatCompletion,
   evaluateJob,
   buildUserPrompt,
   parseJson,

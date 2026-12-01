@@ -14,6 +14,7 @@ const {
   containsTerm,
   formatSalary,
   isRateLimitError,
+  safeFilename,
 } = require('../src/util');
 
 test('converte valores monetários em formato brasileiro e americano', () => {
@@ -78,4 +79,14 @@ test('identifica erros de limite de requisições', () => {
   assert.equal(isRateLimitError(Object.assign(new Error('x'), { status: 500 })), false);
   assert.equal(isRateLimitError(new Error('x')), false);
   assert.equal(isRateLimitError(null), false);
+});
+
+test('safeFilename remove acentos e caracteres reservados', () => {
+  assert.equal(safeFilename('Ação/Exemplo: Ltda'), 'Acao Exemplo Ltda');
+  assert.equal(safeFilename('  ../evil  '), 'evil');
+  assert.equal(safeFilename(''), 'Sem nome');
+  assert.equal(safeFilename('   '), 'Sem nome');
+  assert.equal(safeFilename('...'), 'Sem nome');
+  assert.equal(safeFilename('x'.repeat(200), { maxLength: 10 }), 'xxxxxxxxxx');
+  assert.equal(safeFilename('Ação', { fallback: 'Vaga' }), 'Acao');
 });

@@ -7,6 +7,8 @@
     "start": "node index.js",
     "dry": "node index.js --dry-run",
     "backfill-tech": "node scripts/backfill-technologies.js",
+    "tailor": "node scripts/tailor-resume.js",
+    "resume:init": "node scripts/init-master-resume.js",
     "test": "node --test"
   },
   "engines": {
@@ -21,6 +23,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "pdfkit": "^0.21.0",
     "unpdf": "^1.9.1"
   }
 }

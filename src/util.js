@@ -228,6 +228,25 @@ function isRateLimitError(error) {
   );
 }
 
+/**
+ * Gera um nome de arquivo seguro: remove acentos e caracteres reservados,
+ * colapsa espaços e limita o tamanho. Nunca retorna vazio.
+ */
+function safeFilename(value, { fallback = 'Sem nome', maxLength = 80 } = {}) {
+  const text = String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  const limited = text
+    .slice(0, Math.max(1, maxLength))
+    .trim()
+    .replace(/[.\s]+$/g, '');
+  return limited || fallback;
+}
+
 module.exports = {
   decodeEntities,
   htmlToText,
@@ -246,4 +265,5 @@ module.exports = {
   formatSalary,
   sleep,
   isRateLimitError,
+  safeFilename,
 };

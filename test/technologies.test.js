@@ -8,6 +8,8 @@ const {
   mergeTechnologies,
   formatTechnologies,
   technologiesForJob,
+  jobTechnologies,
+  textMentionsTechnology,
 } = require('../src/technologies');
 
 test('extrai linguagens, frameworks, bancos e ferramentas do texto', () => {
@@ -137,4 +139,30 @@ test('tecnologias da vaga funcionam sem veredito (modo keywords)', () => {
     ),
     'Java, Spring Boot, PostgreSQL, AWS'
   );
+});
+
+test('jobTechnologies devolve lista canônica e aceita extras do LLM', () => {
+  const job = {
+    title: 'Dev Node.js',
+    description: 'Vaga com Kubernetes e PostgreSQL.',
+  };
+  assert.deepEqual(jobTechnologies(job, null), ['Node.js', 'Kubernetes', 'PostgreSQL']);
+  assert.deepEqual(jobTechnologies(job, { tecnologias: ['Kafka', 'Node.js'] }), [
+    'Node.js',
+    'Kubernetes',
+    'PostgreSQL',
+    'Kafka',
+  ]);
+  assert.equal(technologiesForJob(job, null), 'Node.js, Kubernetes, PostgreSQL');
+});
+
+test('textMentionsTechnology reconhece siglas e sinônimos do catálogo', () => {
+  assert.equal(textMentionsTechnology('Experiência com Kubernetes em produção.', 'K8s'), true);
+  assert.equal(textMentionsTechnology('Usamos K8s no cluster.', 'Kubernetes'), true);
+  assert.equal(textMentionsTechnology('Projetos em Node.js.', 'nodejs'), true);
+  assert.equal(textMentionsTechnology('Cloud na AWS.', 'Amazon Web Services'), true);
+  assert.equal(textMentionsTechnology('Banco PostgreSQL.', 'Postgres'), true);
+  assert.equal(textMentionsTechnology('Backend em Java.', 'Kafka'), false);
+  assert.equal(textMentionsTechnology('', 'Java'), false);
+  assert.equal(textMentionsTechnology('Java', ''), false);
 });

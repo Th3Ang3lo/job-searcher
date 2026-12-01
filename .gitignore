@@ -13,3 +13,7 @@ curriculum/
 resume/
 resumes/
 *.pdf
+
+# Currículo mestre e currículos gerados por vaga
+curriculo/master.json
+curriculo/gerados/

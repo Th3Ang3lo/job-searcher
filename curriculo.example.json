@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "meta": { "language": "pt-BR" },
+  "basics": {
+    "name": "Pessoa Exemplo",
+    "label": "Desenvolvedora Backend Sênior",
+    "email": "pessoa@example.com",
+    "phone": "+55 11 90000-0000",
+    "url": "https://example.com",
+    "summary": "Desenvolvedora backend com experiência em APIs, microsserviços e cloud. Gosta de sistemas simples, observáveis e bem testados.",
+    "location": { "city": "São Paulo", "region": "SP", "countryCode": "BR" },
+    "profiles": [
+      { "network": "LinkedIn", "username": "pessoa-exemplo", "url": "https://www.linkedin.com/in/pessoa-exemplo" },
+      { "network": "GitHub", "username": "pessoa-exemplo", "url": "https://github.com/pessoa-exemplo" }
+    ]
+  },
+  "work": [
+    {
+      "name": "Empresa Exemplo",
+      "position": "Desenvolvedora Backend Sênior",
+      "url": "https://empresa.example",
+      "startDate": "2022-03",
+      "endDate": "",
+      "location": "São Paulo, SP (Remoto)",
+      "summary": "",
+      "highlights": [
+        "Desenvolveu APIs REST em Node.js e TypeScript para um produto usado por milhares de clientes.",
+        "Modelou e operou serviços em PostgreSQL e Redis, com deploy em AWS usando Docker e Kubernetes.",
+        "Reduziu o tempo de resposta de endpoints críticos com cache e consultas otimizadas.",
+        "Participou de revisões de código, testes automatizados e plantões de produção."
+      ]
+    },
+    {
+      "name": "Consultoria Exemplo",
+      "position": "Desenvolvedora Backend",
+      "url": "",
+      "startDate": "2019-08",
+      "endDate": "2022-02",
+      "location": "São Paulo, SP",
+      "summary": "",
+      "highlights": [
+        "Implementou integrações com Java e Spring Boot para sistemas financeiros.",
+        "Automatizou pipelines de CI/CD e padronizou ambientes com containers.",
+        "Trabalhou com times de produto em metodologia ágil."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Universidade Exemplo",
+      "url": "",
+      "area": "Ciência da Computação",
+      "studyType": "Bacharelado",
+      "startDate": "2015-02",
+      "endDate": "2019-12",
+      "score": "",
+      "courses": []
+    }
+  ],
+  "skills": [
+    {
+      "name": "Linguagens e frameworks",
+      "keywords": ["TypeScript", "Node.js", "Java", "Spring Boot"]
+    },
+    {
+      "name": "Dados e infraestrutura",
+      "keywords": ["PostgreSQL", "Redis", "AWS", "Docker", "Kubernetes", "GitHub Actions"]
+    },
+    {
+      "name": "Práticas",
+      "keywords": ["APIs REST", "microsserviços", "testes automatizados", "CI/CD", "code review"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "API de exemplo",
+      "description": "Projeto pessoal de uma API em Node.js com autenticação e testes automatizados.",
+      "url": "https://github.com/pessoa-exemplo/api-exemplo",
+      "startDate": "2023-01",
+      "endDate": "",
+      "keywords": ["Node.js", "PostgreSQL", "Docker"],
+      "highlights": [
+        "Publicou a API em um ambiente de demonstração com monitoramento e logs estruturados."
+      ]
+    }
+  ],
+  "certificates": [
+    {
+      "name": "AWS Certified Developer – Associate",
+      "issuer": "Amazon Web Services",
+      "date": "2024-05",
+      "url": ""
+    }
+  ],
+  "languages": [
+    { "language": "Português", "fluency": "Nativo" },
+    { "language": "Inglês", "fluency": "Avançado" }
+  ]
+}
