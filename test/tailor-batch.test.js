@@ -25,7 +25,11 @@ function baseOptions(overrides = {}) {
     llm: LLM,
     outputDir: '/tmp/saida',
     delayMs: 0,
-    fetchDetail: async (id) => ({ id, title: `Título ${id}`, description: `Descrição ${id}` }),
+    fetchDetail: async (job) => ({
+      id: job.id,
+      title: `Título ${job.id}`,
+      description: `Descrição ${job.id}`,
+    }),
     tailorJob: async () => ({ status: 'generated', pdfPath: '/tmp/saida/currículo.pdf' }),
     findExisting: async () => null,
     sleepFn: async () => {},
@@ -82,8 +86,8 @@ test('pula artefatos existentes antes de buscar a vaga', async () => {
     baseOptions({
       findExisting: async (dir, id) =>
         id === '2222222' ? '/tmp/saida/B - Dev B (2222222).pdf' : null,
-      fetchDetail: async (id) => {
-        fetched.push(id);
+      fetchDetail: async (job) => {
+        fetched.push(job.id);
         return { description: 'x' };
       },
       tailorJob: async () => ({ status: 'generated', pdfPath: '/tmp/saida/x.pdf' }),
@@ -141,9 +145,9 @@ test('para imediatamente em rate limit do LinkedIn', async () => {
 
   const result = await runTailorBatch(
     baseOptions({
-      fetchDetail: async (id) => {
+      fetchDetail: async (job) => {
         calls++;
-        if (id === '2222222') throw rateLimit;
+        if (job.id === '2222222') throw rateLimit;
         return { title: 'Dev', description: 'x' };
       },
     })

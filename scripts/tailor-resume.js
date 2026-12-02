@@ -4,7 +4,7 @@
 const { loadConfig } = require('../src/config');
 const { readExistingJobs } = require('../src/csv');
 const { isLlmConfigured } = require('../src/llm');
-const { fetchJobDetail } = require('../src/linkedin');
+const { fetchJobDetailFor, jobFromArgument } = require('../src/job-source');
 const { loadMasterResume } = require('../src/master-resume');
 const { loadSystemPrompt } = require('../src/prompt');
 const {
@@ -23,7 +23,8 @@ Gera um currículo em PDF adaptado para cada vaga, a partir do currículo mestre
 cobertura das palavras-chave e os avisos de validação.
 
 Opções:
-  --job=LINK|ID     Gera apenas para esta vaga (link do LinkedIn ou id numérico)
+  --job=LINK|ID     Gera apenas para esta vaga: link do LinkedIn, link de outro
+                    site (ex.: inhire, Gupy, Greenhouse) ou id numérico do LinkedIn
   --all             Gera para todas as vagas do CSV (vagas.csv por padrão)
   --csv=PATH        CSV usado com --all
   --limit=N         Processa no máximo N vagas novas nesta execução
@@ -170,13 +171,12 @@ async function main() {
   let skippedRows = 0;
 
   if (options.job) {
-    const raw = options.job.trim();
-    const id = extractJobId(raw) || (/^\d{6,}$/.test(raw) ? raw : null);
-    if (!id) {
-      throw new Error('--job precisa ser um link do LinkedIn ou um id numérico de vaga.');
+    const job = jobFromArgument(options.job);
+    if (!job) {
+      throw new Error('--job precisa ser um link de vaga ou um id numérico do LinkedIn.');
     }
-    jobs = [{ id, link: canonicalJobUrl(id), company: '', title: '', salary: '' }];
-    console.log(`Vaga: ${id}`);
+    jobs = [job];
+    console.log(`Vaga: ${job.link}`);
   } else {
     const csv = await loadJobsFromCsv(config.csvFile);
     if (!csv.jobs.length) {
@@ -206,7 +206,7 @@ async function main() {
     limit: options.limit || Number.POSITIVE_INFINITY,
     force: options.force,
     dryRun: options.dryRun,
-    fetchDetail: fetchJobDetail,
+    fetchDetail: fetchJobDetailFor,
     tailorJob: generateTailoredResume,
     findExisting: findExistingArtifact,
     onProgress: ({ status, job, error, existingPath, result: generated, index, total }) => {

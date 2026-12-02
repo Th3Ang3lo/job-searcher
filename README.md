@@ -117,9 +117,24 @@ usando [curriculo.example.json](curriculo.example.json) como referência.
 
 ```bash
 npm run tailor -- --job=https://www.linkedin.com/jobs/view/123456789
+npm run tailor -- --job=https://jump.inhire.app/vagas/40947782-1827-467a-a2eb-4927acdcb06f/desenvolvedora-fullstack
 npm run tailor -- --all                      # todas as vagas do vagas.csv
 npm run tailor -- --all --limit=3 --force    # regenera as 3 primeiras
 ```
+
+O `--job` aceita um id numérico do LinkedIn ou o link da vaga em qualquer site.
+A descrição é obtida assim:
+
+- **LinkedIn** — endpoint público de vagas, como na busca.
+- **inhire** (links `*.inhire.app/vagas/...`) — API pública do inhire, que devolve
+  título, empresa, local, contratação e descrição completa.
+- **Outros sites** — a página é baixada e o conteúdo é extraído, nesta ordem, do
+  JSON-LD `JobPosting`, das tags OpenGraph/meta e do texto visível. O nome do
+  arquivo usa um hash curto da URL no lugar do id.
+
+Páginas que exigem login, bloqueiam robôs ou só renderizam a vaga via JavaScript
+podem não ser lidas; nesse caso o comando avisa que não foi possível extrair a
+descrição.
 
 Cada currículo é gravado em `curriculo/gerados/<Empresa> - <Cargo> (<jobId>).pdf`,
 junto de um `.json` lateral com o currículo final, a cobertura das palavras-chave,

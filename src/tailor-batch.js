@@ -17,8 +17,9 @@ function mergeJobDetail(job, detail) {
  * Percorre vagas em lote e gera um currículo por vaga, com as mesmas
  * convenções do backfill: espera entre tentativas, para no primeiro 429 e
  * interrompe após várias falhas seguidas. `tailorJob` e `fetchDetail` são
- * injetáveis para teste; em dryRun o LinkedIn é consultado, mas o LLM não é
- * chamado e nada é gravado.
+ * injetáveis para teste; `fetchDetail` recebe a vaga (id e link) para que o
+ * chamador decida entre LinkedIn e outros sites. Em dryRun a descrição é
+ * consultada, mas o LLM não é chamado e nada é gravado.
  */
 async function runTailorBatch({
   jobs,
@@ -91,7 +92,7 @@ async function runTailorBatch({
     let detail = null;
     let error = null;
     try {
-      detail = await fetchDetail(job.id);
+      detail = await fetchDetail(job);
       fetched++;
       consecutiveFailures = 0;
     } catch (caught) {
