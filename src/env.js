@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 
 function loadEnv(filePath) {
-  if (!fs.existsSync(filePath)) return;
+  const loaded = [];
+  if (!fs.existsSync(filePath)) return loaded;
 
   const content = fs.readFileSync(filePath, 'utf8');
   for (const rawLine of content.split(/\r?\n/)) {
@@ -24,8 +25,13 @@ function loadEnv(filePath) {
       value = value.slice(1, -1);
     }
 
-    if (process.env[key] === undefined) process.env[key] = value;
+    if (process.env[key] === undefined) {
+      process.env[key] = value;
+      loaded.push(key);
+    }
   }
+
+  return loaded;
 }
 
 module.exports = { loadEnv };

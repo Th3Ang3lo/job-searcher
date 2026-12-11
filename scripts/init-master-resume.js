@@ -69,6 +69,9 @@ async function main() {
   }
 
   const config = loadConfig({ master: options.out, maxTokens: options.maxTokens });
+  if (config.proxy) {
+    console.log(`Proxy: ${config.proxy.description}`);
+  }
   const resumePath = options.resume || config.resumePath;
 
   if (!resumePath) {

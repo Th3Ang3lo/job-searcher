@@ -419,6 +419,9 @@ async function main() {
     console.log('Modo simulação: o CSV e o cursor de páginas não serão alterados.');
   }
   console.log(`Prompt do sistema: ${config.systemPromptFile}`);
+  if (config.proxy) {
+    console.log(`Proxy: ${config.proxy.description}`);
+  }
   if (tailoring) {
     console.log(`Currículos por vaga: ativado (saída: ${config.resumeOutputDir})`);
     console.log(`Prompt de tailoring: ${config.tailorPromptFile}`);

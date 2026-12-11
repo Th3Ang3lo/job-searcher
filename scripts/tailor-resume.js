@@ -160,6 +160,9 @@ async function main() {
   }
 
   console.log(`Currículo mestre: ${config.masterResumeFile}`);
+  if (config.proxy) {
+    console.log(`Proxy: ${config.proxy.description}`);
+  }
   const master = await loadMasterResume(config.masterResumeFile, {
     onWarning: (message) => console.warn(`AVISO: ${message}`),
   });

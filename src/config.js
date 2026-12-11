@@ -2,6 +2,7 @@
 
 const path = require('node:path');
 const { loadEnv } = require('./env');
+const { applyProxyFromEnv, describeProxy, maskProxyUrl } = require('./proxy');
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -85,7 +86,8 @@ function resolveProjectPath(value, fallback = '') {
 }
 
 function loadConfig(options) {
-  loadEnv(path.join(ROOT, '.env'));
+  const envFileKeys = new Set(loadEnv(path.join(ROOT, '.env')));
+  const proxy = applyProxyFromEnv({ env: process.env, envFileKeys });
 
   const integer = (value, fallback) => {
     const number = Number.parseInt(value, 10);
@@ -148,6 +150,14 @@ function loadConfig(options) {
     threshold: Math.min(100, Math.max(0, integer(process.env.MATCH_THRESHOLD, 70))),
     filterMode: ['hybrid', 'keywords', 'llm'].includes(mode) ? mode : 'hybrid',
     dryRun: options.dryRun,
+    proxy: proxy.enabled
+      ? {
+          httpProxy: maskProxyUrl(proxy.httpProxy),
+          httpsProxy: maskProxyUrl(proxy.httpsProxy),
+          noProxy: proxy.noProxy,
+          description: describeProxy(proxy),
+        }
+      : null,
     llm: {
       apiKey: String(process.env.LLM_API_KEY || '').trim(),
       baseUrl: String(process.env.LLM_BASE_URL || 'https://api.deepseek.com/v1').trim(),

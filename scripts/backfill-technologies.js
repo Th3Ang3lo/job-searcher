@@ -83,6 +83,9 @@ async function main() {
   }
 
   const config = loadConfig({ csv: options.csv });
+  if (config.proxy) {
+    console.log(`Proxy: ${config.proxy.description}`);
+  }
   const existing = await readExistingJobs(config.csvFile);
 
   if (!existing.count) {

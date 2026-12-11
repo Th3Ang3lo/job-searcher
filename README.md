@@ -351,6 +351,36 @@ eles.
 | `INTERESTS_FILE` | `interests.md` | Arquivo de perfil. |
 | `OUTPUT_CSV` | `vagas.csv` | Arquivo de saída. |
 | `SEARCH_STATE_FILE` | `.job-searcher-state.json` | Progresso da paginação entre execuções. |
+| `HTTPS_PROXY` / `HTTP_PROXY` | — | Proxy para as requisições ao LinkedIn e ao LLM. |
+| `NO_PROXY` | — | Hosts que não passam pelo proxy, separados por vírgula. |
+
+## Proxy
+
+O projeto usa o proxy nativo do Node: basta definir `HTTPS_PROXY` e/ou `HTTP_PROXY`
+(ou as versões minúsculas, que têm precedência) no `.env` ou no ambiente. As
+requisições ao LinkedIn, às páginas de vaga e ao LLM passam pelo proxy.
+
+```bash
+HTTPS_PROXY="http://usuario:senha@proxy.exemplo.com:8080" \
+NO_PROXY="localhost,127.0.0.1" \
+npm start
+```
+
+- `HTTP_PROXY` também é usado para HTTPS quando `HTTPS_PROXY` não está definido.
+- `NO_PROXY` aceita `*`, domínios (`.exemplo.com`), IPs e portas, separados por vírgula.
+- A senha do proxy não aparece nos logs; o resumo mostra a URL mascarada.
+
+O suporte usa `http.setGlobalProxyFromEnv()`, disponível no Node 24.14+ e 25.4+.
+No Node 22.21+ (ou 24.5+), a alternativa é iniciar o processo com
+`NODE_USE_ENV_PROXY=1` exportado no shell:
+
+```bash
+NODE_USE_ENV_PROXY=1 HTTPS_PROXY="http://proxy.exemplo.com:8080" npm start
+```
+
+Nesse caso, colocar `NODE_USE_ENV_PROXY` no `.env` não funciona: o Node lê o flag
+apenas na inicialização. Se as variáveis de proxy estiverem configuradas e o Node
+for antigo demais, o programa encerra com uma mensagem explicando como resolver.
 
 ## Agendamento
 
@@ -390,8 +420,8 @@ npm test
 
 Os testes cobrem o parser do `interests.md`, os parsers de HTML do LinkedIn, a paginação
 e o cursor entre execuções, o filtro por regras, o carregamento do prompt do sistema, a
-extração de currículo em PDF, a extração determinística de tecnologias, o backfill do
-CSV e a leitura/escrita/deduplicação do CSV. Também cobrem o schema e o bootstrap do
-currículo mestre, o merge/validação/grounding do tailoring, a cobertura de palavras-chave,
-o template ATS (com extração de texto por `unpdf`) e o lote de currículos. Nenhum teste
-acessa a rede.
+extração de currículo em PDF, a extração determinística de tecnologias, a configuração
+de proxy, o backfill do CSV e a leitura/escrita/deduplicação do CSV. Também cobrem o
+schema e o bootstrap do currículo mestre, o merge/validação/grounding do tailoring, a
+cobertura de palavras-chave, o template ATS (com extração de texto por `unpdf`) e o lote
+de currículos. Nenhum teste acessa a rede.
