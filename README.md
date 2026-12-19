@@ -21,7 +21,7 @@ quando ele está disponível.
 
 ## Requisitos
 
-- Node.js 22 ou superior. A extração de texto de PDF usa o pacote `unpdf`; a geração
+- Node.js 26.15.1 ou superior. A extração de texto de PDF usa o pacote `unpdf`; a geração
   dos currículos ATS usa o `pdfkit` (JS puro, sem Chromium).
 
 ## Instalação
